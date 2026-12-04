@@ -113,10 +113,12 @@ function(e172_add_resources OUTPUT_VAR)
                IS_IN_CURRENT_SOURCE_DIR)
     cmake_path(IS_PREFIX CMAKE_CURRENT_BINARY_DIR ${in_f} NORMALIZE
                IS_IN_CURRENT_BINARY_DIR)
-    if(IS_IN_CURRENT_SOURCE_DIR)
-      set(REL_DIR ${CMAKE_CURRENT_SOURCE_DIR})
-    elseif(IS_IN_CURRENT_BINARY_DIR)
+    # Check the binary dir first: it is often nested in the source dir
+    # (e.g. <src>/build), and the symbol name derives from the relative path.
+    if(IS_IN_CURRENT_BINARY_DIR)
       set(REL_DIR ${CMAKE_CURRENT_BINARY_DIR})
+    elseif(IS_IN_CURRENT_SOURCE_DIR)
+      set(REL_DIR ${CMAKE_CURRENT_SOURCE_DIR})
     else()
       message(
         FATAL_ERROR
