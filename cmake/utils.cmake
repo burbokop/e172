@@ -1,3 +1,7 @@
+set(E172_CMAKE_DIR
+    "${CMAKE_CURRENT_LIST_DIR}"
+    CACHE INTERNAL "Directory of e172 cmake helpers")
+
 function(e172_target_discover_tests TARGET)
   get_target_property(TARGET_SOURCES ${TARGET} SOURCES)
 
@@ -120,16 +124,30 @@ function(e172_add_resources OUTPUT_VAR)
     endif()
 
     file(RELATIVE_PATH rel ${REL_DIR} ${in_f})
-    set(out_f "${CMAKE_CURRENT_BINARY_DIR}/${rel}.o")
-    get_filename_component(out_dir ${out_f} DIRECTORY)
-    file(MAKE_DIRECTORY ${out_dir})
-    add_custom_command(
-      OUTPUT ${out_f}
-      COMMAND ld -r -b binary -o "${out_f}" "${rel}"
-      DEPENDS ${in_f}
-      WORKING_DIRECTORY ${REL_DIR}
-      COMMENT "Packing resource ${in_f} -> ${out_f}"
-      VERBATIM)
+    if(MSVC)
+      # No `ld -r -b binary` here: generate a C++ source with the same symbols.
+      string(REGEX REPLACE "[^A-Za-z0-9]" "_" symbol "${rel}")
+      set(out_f "${CMAKE_CURRENT_BINARY_DIR}/${rel}.cpp")
+      add_custom_command(
+        OUTPUT ${out_f}
+        COMMAND
+          ${CMAKE_COMMAND} "-DINPUT=${in_f}" "-DOUTPUT=${out_f}"
+          "-DSYMBOL=${symbol}" -P "${E172_CMAKE_DIR}/embed_resource.cmake"
+        DEPENDS ${in_f} "${E172_CMAKE_DIR}/embed_resource.cmake"
+        COMMENT "Packing resource ${in_f} -> ${out_f}"
+        VERBATIM)
+    else()
+      set(out_f "${CMAKE_CURRENT_BINARY_DIR}/${rel}.o")
+      get_filename_component(out_dir ${out_f} DIRECTORY)
+      file(MAKE_DIRECTORY ${out_dir})
+      add_custom_command(
+        OUTPUT ${out_f}
+        COMMAND ld -r -b binary -o "${out_f}" "${rel}"
+        DEPENDS ${in_f}
+        WORKING_DIRECTORY ${REL_DIR}
+        COMMENT "Packing resource ${in_f} -> ${out_f}"
+        VERBATIM)
+    endif()
     list(APPEND result ${out_f})
   endforeach()
   set(${OUTPUT_VAR}
